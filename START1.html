@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <title>Статистика МВУ — Полная версия</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;margin:0;background:linear-gradient(90deg,#6a11cb,#2575fc);color:#0f172a}
+    .wrap{max-width:1200px;margin:28px auto;padding:18px}
+    .card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 8px 30px rgba(2,6,23,0.08)}
+    h1{margin:0 0 10px;font-size:20px;color:#0f172a}
+    .top3{display:flex;gap:12px;margin-bottom:12px}
+    .top{flex:1;padding:12px;border-radius:12px;color:white;font-weight:700}
+    .top1{background:linear-gradient(90deg,#06b6d4,#0891b2)}
+    .top2{background:linear-gradient(90deg,#60a5fa,#3b82f6)}
+    .top3c{background:linear-gradient(90deg,#f472b6,#fb7185)}
+    .tabs{display:flex;gap:8px;margin:12px 0}
+    .tabs button{padding:8px 12px;border-radius:10px;border:0;cursor:pointer;background:#fff;color:#0f172a;font-weight:600}
+    .tabs button.active{background:#f1f5f9}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:8px;border:1px solid rgba(15,23,42,0.06);text-align:center}
+    th{background:#f8fafc}
+    .green{background:#dcfce7}
+    .darkgreen{background:#15803d;color:white}
+    .yellow{background:#fef3c7}
+    .red{background:#fee2e2}
+    .pu-btn{padding:6px 8px;border-radius:8px;border:0;background:#e2e8f0;cursor:pointer}
+    .pu-btn.inc{background:#10b981;color:#fff}
+    .delete-btn{background:#ef4444;color:#fff;border:0;padding:6px 8px;border-radius:6px;cursor:pointer}
+    .btn{padding:6px 10px;border-radius:8px;border:0;cursor:pointer}
+    .btn-primary{background:#06b6d4;color:white}
+    form input,form select{margin:6px 0;padding:6px;width:100%;border:1px solid #cbd5e1;border-radius:6px}
+  </style>
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Статистика МВУ — за половину месяца</h1>
+
+      <div class="top3">
+        <div class="top top1" id="top1">🥇 —</div>
+        <div class="top top2" id="top2">🥈 —</div>
+        <div class="top top3c" id="top3c">🥉 —</div>
+      </div>
+
+      <div class="tabs">
+        <button id="tabMetrics" class="active">Показатели</button>
+        <button id="tabList">Заявки</button>
+        <button id="tabAdd">Добавить заявку</button>
+      </div>
+
+      <!-- Показатели -->
+      <div id="metricsSection" class="container">
+        <div class="card">
+          <h3>Показатели команды</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>ФИО МВУ</th>
+                <th>ПУ проведено</th>
+                <th>Кол-во оплат</th>
+                <th>Заявки в банк</th>
+                <th>CR в оплату</th>
+                <th>CR в заявку</th>
+                <th>Сумма оплат</th>
+                <th>Средний чек</th>
+                <th>Выручка на ПУ</th>
+              </tr>
+            </thead>
+            <tbody id="playersTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Заявки -->
+      <div id="listSection" class="container" style="display:none">
+        <div class="card">
+          <h3>Список заявок</h3>
+          <button id="clearAll" class="btn btn-primary" style="margin-bottom:10px">Очистить заявки</button>
+          <table>
+            <thead>
+              <tr>
+                <th>Дата</th><th>ФИО</th><th>Номер</th><th>Итог</th><th>Сум1</th><th>СумLast</th><th>Разница</th><th>Удалить</th>
+              </tr>
+            </thead>
+            <tbody id="appsTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Добавить заявку -->
+      <div id="addSection" class="container" style="display:none">
+        <div class="card">
+          <h3>Добавить заявку</h3>
+          <form id="addForm">
+            <input type="date" id="date" required>
+            <select id="fio" required></select>
+            <input type="text" id="order" placeholder="Номер заказа" required>
+            <input type="number" id="bankCount" placeholder="Количество подач в банк" min="1" max="5" required>
+            <div id="banks"></div>
+            <select id="itog" required>
+              <option value="">Выберите итог</option>
+              <option>Оплата (одобрено)</option>
+              <option>Отказ банка</option>
+              <option>Кэш от 60к</option>
+              <option>Кэш <60к</option>
+              <option>Одобрено, не подписано</option>
+              <option>Клиент не заполнил заявку до конца</option>
+              <option>Оплата м2л</option>
+            </select>
+            <input type="number" id="sum1" placeholder="Сумма первой подачи" required>
+            <input type="number" id="sumLast" placeholder="Сумма последней подачи" required>
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDnbRUTcmmXoRTDSDAr_XE5EfInLFEcXow",
+  authDomain: "mvustata-38f16.firebaseapp.com",
+  databaseURL: "https://mvustata-38f16-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "mvustata-38f16",
+  storageBucket: "mvustata-38f16.firebasestorage.app",
+  messagingSenderId: "580776954440",
+  appId: "1:580776954440:web:e3db9619e825798554667d",
+  measurementId: "G-2QH8QK050P"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const playersRef = db.ref('players');
+const appsRef = db.ref('zayavki');
+
+let PLAYERS_CACHE = {};
+let APPS_CACHE = {};
+
+function rowClassByCr(cr) {
+  if (cr >= 28) return 'darkgreen';
+  if (cr >= 20) return 'green';
+  if (cr >= 16) return 'yellow';
+  return 'red';
+}
+
+function calcMetrics() {
+  const metrics = {};
+  for (const id in PLAYERS_CACHE) {
+    metrics[id] = { ...PLAYERS_CACHE[id], pu: PLAYERS_CACHE[id].pu||0, pays:0, apps:0, sum:0 };
+  }
+  Object.values(APPS_CACHE).forEach(a=>{
+    const p = Object.values(PLAYERS_CACHE).find(p=>p.name===a.fio);
+    if (!p) return;
+    const m = metrics[p.id];
+    if (["Оплата (одобрено)","Отказ банка","Кэш от 60к"].includes(a.itog)) m.apps++;
+    if (["Оплата (одобрено)","Кэш от 60к","Кэш <60к","Оплата м2л"].includes(a.itog)) {
+      m.pays++;
+      m.sum += Number(a.sumLast||0);
+    }
+  });
+  return metrics;
+}
+
+function renderPlayers() {
+  const metrics = calcMetrics();
+  const arr = Object.values(metrics);
+  arr.sort((a,b)=>b.sum-a.sum);
+  document.getElementById('top1').innerHTML = arr[0]?`🥇 ${arr[0].name}<br/>💰 ${arr[0].sum}`:'🥇 —';
+  document.getElementById('top2').innerHTML = arr[1]?`🥈 ${arr[1].name}<br/>💰 ${arr[1].sum}`:'🥈 —';
+  document.getElementById('top3c').innerHTML= arr[2]?`🥉 ${arr[2].name}<br/>💰 ${arr[2].sum}`:'🥉 —';
+
+  const tbody = document.getElementById('playersTable');
+  tbody.innerHTML='';
+  Object.values(metrics).forEach((m,i)=>{
+    const crOpl = m.pu? (m.pays/m.pu*100).toFixed(0):0;
+    const crZay = m.pu? (m.apps/m.pu*100).toFixed(0):0;
+    const avgCheck = m.pays?Math.round(m.sum/m.pays):0;
+    const revPerPU = m.pu?Math.round(m.sum/m.pu):0;
+    const tr=document.createElement('tr');
+    tr.className=rowClassByCr(Number(crZay));
+    tr.innerHTML=`
+      <td>${i+1}</td>
+      <td>${m.name}</td>
+      <td>
+        <button class="pu-btn" onclick="changePU('${m.id}',-1)">−</button>
+        ${m.pu}
+        <button class="pu-btn inc" onclick="changePU('${m.id}',1)">+</button>
+      </td>
+      <td>${m.pays}</td>
+      <td>${m.apps}</td>
+      <td>${crOpl}%</td>
+      <td>${crZay}%</td>
+      <td>${m.sum}</td>
+      <td>${avgCheck}</td>
+      <td>${revPerPU}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function renderApps() {
+  const tbody=document.getElementById('appsTable');
+  tbody.innerHTML='';
+  Object.entries(APPS_CACHE).forEach(([id,a])=>{
+    const diff=(Number(a.sumLast||0)-Number(a.sum1||0));
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${a.date||''}</td>
+      <td>${a.fio||''}</td>
+      <td>${a.order||''}</td>
+      <td>${a.itog||''}</td>
+      <td>${a.sum1||0}</td>
+      <td>${a.sumLast||0}</td>
+      <td>${diff}</td>
+      <td><button class="delete-btn" onclick="delApp('${id}')">Удалить</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function changePU(id,delta){
+  const newVal=Math.max(0,(PLAYERS_CACHE[id].pu||0)+delta);
+  db.ref('players/'+id+'/pu').set(newVal);
+}
+function delApp(id){
+  if(confirm("Удалить заявку?")) db.ref('zayavki/'+id).remove();
+}
+document.getElementById('clearAll').onclick=()=>{
+  if(confirm("Удалить ВСЕ заявки?")) appsRef.remove();
+}
+
+// Add form
+const form=document.getElementById('addForm');
+const bankCountInput=document.getElementById('bankCount');
+const banksDiv=document.getElementById('banks');
+bankCountInput.addEventListener('input',()=>{
+  banksDiv.innerHTML='';
+  const n=+bankCountInput.value||0;
+  for(let i=1;i<=n;i++){
+    const sel=document.createElement('select');
+    sel.innerHTML=`<option value="">${i}-я подача</option><option>Сбер</option><option>Т-Банк</option><option>ОТП</option><option>Терпей</option>`;
+    sel.id='bank'+i;
+    banksDiv.appendChild(sel);
+  }
+});
+form.addEventListener('submit',e=>{
+  e.preventDefault();
+  const id=Date.now();
+  const obj={
+    date:form.date.value,
+    fio:form.fio.value,
+    order:form.order.value,
+    bankCount:+form.bankCount.value,
+    itog:form.itog.value,
+    sum1:+form.sum1.value,
+    sumLast:+form.sumLast.value
+  };
+  for(let i=1;i<=obj.bankCount;i++) obj['bank'+i]=document.getElementById('bank'+i).value;
+  db.ref('zayavki/'+id).set(obj);
+  form.reset();banksDiv.innerHTML='';
+  alert("Заявка добавлена!");
+});
+
+// Listeners
+playersRef.on('value',s=>{
+  PLAYERS_CACHE=s.val()||{};
+  renderPlayers();
+  // Заполнение списка ФИО в форме
+  const fioSel=document.getElementById('fio');
+  fioSel.innerHTML='';
+  Object.values(PLAYERS_CACHE).forEach(p=>{
+    const opt=document.createElement('option');
+    opt.value=p.name;
+    opt.textContent=p.name;
+    fioSel.appendChild(opt);
+  });
+});
+appsRef.on('value',s=>{APPS_CACHE=s.val()||{};renderApps();renderPlayers()});
+
+// Tabs
+function showTab(n){
+  document.getElementById('metricsSection').style.display=n==='metrics'?'block':'none';
+  document.getElementById('listSection').style.display=n==='list'?'block':'none';
+  document.getElementById('addSection').style.display=n==='add'?'block':'none';
+  document.getElementById('tabMetrics').classList.toggle('active',n==='metrics');
+  document.getElementById('tabList').classList.toggle('active',n==='list');
+  document.getElementById('tabAdd').classList.toggle('active',n==='add');
+}
+document.getElementById('tabMetrics').onclick=()=>showTab('metrics');
+document.getElementById('tabList').onclick=()=>showTab('list');
+document.getElementById('tabAdd').onclick=()=>showTab('add');
+showTab('metrics');
+</script>
+</body>
+</html>
